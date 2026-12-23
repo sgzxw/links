@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub 项目链接管理 · sgzxw</title>
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
+    background: #f5f6f8;
+    color: #1f2329;
+    min-height: 100vh;
+    padding: 32px 20px 60px;
+  }
+  .container { max-width: 880px; margin: 0 auto; }
+
+  /* 顶部 */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .header h1 .avatar { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e0e2e6; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .sync-info { font-size: 12px; color: #86909c; }
+  .reset-btn {
+    font-size: 12px; color: #86909c; background: transparent;
+    border: 1px solid #e0e2e6; border-radius: 8px; padding: 5px 12px; cursor: pointer;
+  }
+  .reset-btn:hover { color: #f53f3f; border-color: #f53f3f; }
+  .sync-btn {
+    font-size: 12px; color: #fff; background: #4e6ef2;
+    border: none; border-radius: 8px; padding: 6px 14px; cursor: pointer;
+  }
+  .sync-btn:hover { background: #3d5ae0; }
+  .sync-btn:disabled { opacity: .6; cursor: default; }
+
+  /* 搜索栏 */
+  .search-bar { position: relative; margin-bottom: 8px; }
+  .search-bar input {
+    width: 100%; padding: 11px 14px 11px 38px; font-size: 14px;
+    border: 1px solid #e0e2e6; border-radius: 10px; outline: none;
+    background: #fff; transition: border-color .2s, box-shadow .2s;
+  }
+  .search-bar input:focus { border-color: #4e6ef2; box-shadow: 0 0 0 3px rgba(78,110,242,.12); }
+  .search-bar .icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 15px; }
+  .stats { font-size: 12px; color: #86909c; margin: 10px 2px 18px; }
+
+  /* 分组卡片 */
+  .group {
+    background: #fff; border: 1px solid #e8eaee; border-radius: 14px;
+    margin-bottom: 16px; overflow: hidden;
+    transition: box-shadow .2s, border-color .15s;
+  }
+  .group:hover { box-shadow: 0 4px 16px rgba(31,35,41,.06); }
+  .group.drag-over { border-color: #4e6ef2; box-shadow: 0 0 0 3px rgba(78,110,242,.15); }
+  .group-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 18px 12px; flex-wrap: wrap;
+  }
+  .group-title { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+  .group-title .name { font-size: 16px; font-weight: 600; }
+  .group-title .name a { color: inherit; text-decoration: none; }
+  .group-title .name a:hover { color: #4e6ef2; }
+  .tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    background: #f2f3f5; color: #4e5969; white-space: nowrap;
+  }
+  .tag.lang { background: #eef3ff; color: #4e6ef2; }
+  .tag.fresh { background: #e8f7ef; color: #0f9d58; }
+  .tag.free { background: #f0eeff; color: #6b5bd2; }
+  .group-desc { font-size: 12px; color: #86909c; padding: 0 18px 4px; }
+  .group-meta { font-size: 12px; color: #86909c; padding: 0 18px 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .group-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: #c9cdd4; }
+  .add-btn {
+    font-size: 12px; color: #4e6ef2; background: #eef3ff;
+    border: none; border-radius: 8px; padding: 5px 12px; cursor: pointer; flex-shrink: 0;
+  }
+  .add-btn:hover { background: #dde7ff; }
+
+  /* 链接行 */
+  .link-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 18px; border-top: 1px solid #f2f3f5;
+    transition: background .15s;
+  }
+  .link-row:hover { background: #f7f8fa; }
+  .link-row[draggable="true"] { cursor: grab; }
+  .link-row.dragging { opacity: .4; }
+  .grip { color: #c9cdd4; font-size: 13px; flex-shrink: 0; user-select: none; }
+  .link-label {
+    font-size: 12px; color: #4e5969; background: #f2f3f5;
+    padding: 3px 8px; border-radius: 6px; white-space: nowrap; flex-shrink: 0;
+  }
+  .link-label.preview { background: #e8f7ef; color: #0f9d58; }
+  .link-label.page   { background: #fff3e8; color: #d8760a; }
+  .link-label.custom { background: #f0eeff; color: #6b5bd2; }
+  .link-name { font-size: 13px; color: #1f2329; font-weight: 500; white-space: nowrap; flex-shrink: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  .link-url {
+    flex: 1; min-width: 0; font-size: 13px; color: #4e6ef2;
+    text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-family: Consolas, Menlo, monospace;
+  }
+  .link-url:hover { text-decoration: underline; }
+  .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .copy-btn, .mini-btn {
+    border: 1px solid #e0e2e6; background: #fff; color: #4e5969;
+    font-size: 12px; padding: 5px 12px; border-radius: 8px; cursor: pointer;
+    transition: all .15s;
+  }
+  .copy-btn:hover { border-color: #4e6ef2; color: #4e6ef2; }
+  .copy-btn.copied { background: #0f9d58; border-color: #0f9d58; color: #fff; }
+  .mini-btn { padding: 5px 8px; }
+  .mini-btn.del:hover { border-color: #f53f3f; color: #f53f3f; }
+  .empty-group { font-size: 12px; color: #c9cdd4; padding: 14px 18px; border-top: 1px solid #f2f3f5; text-align: center; }
+
+  .empty { text-align: center; color: #86909c; font-size: 14px; padding: 48px 0; display: none; }
+
+  /* 弹窗 */
+  .modal-mask { position: fixed; inset: 0; background: rgba(31,35,41,.4); display: none; z-index: 100; }
+  .modal-mask.show { display: flex; align-items: center; justify-content: center; }
+  .modal {
+    background: #fff; border-radius: 14px; padding: 22px 24px; width: 420px; max-width: 92vw;
+    box-shadow: 0 12px 40px rgba(31,35,41,.2);
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 6px; }
+  .modal label { display: block; font-size: 12px; color: #4e5969; margin: 12px 0 6px; }
+  .modal input {
+    width: 100%; padding: 9px 12px; font-size: 14px;
+    border: 1px solid #e0e2e6; border-radius: 8px; outline: none;
+  }
+  .modal input:focus { border-color: #4e6ef2; }
+  .modal .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .modal button { font-size: 13px; padding: 8px 18px; border-radius: 8px; cursor: pointer; border: 1px solid #e0e2e6; background: #fff; color: #4e5969; }
+  .modal .primary { background: #4e6ef2; border-color: #4e6ef2; color: #fff; }
+  .modal .primary:hover { background: #3d5ae0; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px);
+    background: #1f2329; color: #fff; font-size: 13px; padding: 9px 18px;
+    border-radius: 8px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 200;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>
+      <img class="avatar" src="https://avatars.githubusercontent.com/u/279591124?v=4" alt="avatar">
+      GitHub 项目链接管理
+    </h1>
+    <div class="header-right">
+      <span class="sync-info">账号：sgzxw · 数据更新：2026-12-23 17:38</span>
+      <button class="sync-btn" id="sync-btn" onclick="syncGitHub()">🔄 同步 GitHub</button>
+      <button class="reset-btn" onclick="resetAll()">重置数据</button>
+    </div>
+  </div>
+
+  <div class="search-bar">
+    <span class="icon">🔍</span>
+    <input id="search" type="text" placeholder="搜索项目 / 链接名称 / 链接地址…" autofocus>
+  </div>
+  <div class="stats" id="stats"></div>
+
+  <div id="groups"></div>
+  <div class="empty" id="empty">没有匹配的内容</div>
+</div>
+
+<!-- 添加/编辑链接弹窗 -->
+<div class="modal-mask" id="mask">
+  <div class="modal">
+    <h3 id="modal-title">添加链接</h3>
+    <label>链接名称</label>
+    <input id="f-name" type="text" placeholder="例如：门店 AI 分析">
+    <label>链接地址</label>
+    <input id="f-url" type="text" placeholder="https://…">
+    <div class="btns">
+      <button onclick="closeModal()">取消</button>
+      <button class="primary" onclick="submitModal()">保存</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ============ 基础数据（来自 GitHub API，拉取于 2026-12-14）============
+const BASE = [
+  {
+    id: "g-zhufu-report",
+    type: "repo",
+    name: "zhufu-report",
+    desc: "珠海免税报表原型",
+    lang: "HTML",
+    pushedAt: "2026-12-22 15:56",
+    links: [
+      {
+        uid: "a1",
+        name: "仓库主页",
+        type: "repo",
+        url: "https://github.com/sgzxw/zhufu-report"
+      },
+      {
+        uid: "a2",
+        name: "在线预览",
+        type: "preview",
+        url: "https://sgzxw.github.io/zhufu-report/"
+      },
+      {
+        uid: "a3",
+        name: "残损品管理",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/cansp/"
+      },
+      {
+        uid: "a4",
+        name: "线下佣金PRD",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/offline-commission-prd/"
+      },
+      {
+        uid: "a5",
+        name: "会员日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/会员日报.html"
+      },
+      {
+        uid: "a6",
+        name: "免税MALL日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/免税MALL日报.html"
+      },
+      {
+        uid: "a7",
+        name: "品类分析日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/品类分析日报.html"
+      },
+      {
+        uid: "a8",
+        name: "有税周报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/有税周报.html"
+      },
+      {
+        uid: "a9",
+        name: "有税周报填报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/有税周报填报.html"
+      },
+      {
+        uid: "a10",
+        name: "有税板块日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/有税板块日报.html"
+      },
+      {
+        uid: "a11",
+        name: "门店经营日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/门店经营日报.html"
+      },
+      {
+        uid: "a12",
+        name: "陈列分析日报",
+        type: "page",
+        url: "https://sgzxw.github.io/zhufu-report/陈列分析日报.html"
+      }
+    ]
+  },
+  {
+    id: "g-display-substitute-plan",
+    type: "repo",
+    name: "display-substitute-plan",
+    desc: "陈列断货智能替代落地实施方案（静态页面）",
+    lang: "HTML",
+    pushedAt: "2026-12-15 16:09",
+    links: [
+      {
+        uid: "b1",
+        name: "仓库主页",
+        type: "repo",
+        url: "https://github.com/sgzxw/display-substitute-plan"
+      },
+      {
+        uid: "b2",
+        name: "在线预览",
+        type: "preview",
+        url: "https://sgzxw.github.io/display-substitute-plan/"
+      }
+    ]
+  },
+  {
+    id: "g-member-system",
+    type: "repo",
+    name: "member-system",
+    desc: "珠海免税 · 会员系统原型集合（会员中心、积分明细、即将过期积分等，持续更新）",
+    lang: "HTML",
+    pushedAt: "2026-12-14 15:35",
+    links: [
+      {
+        uid: "c1",
+        name: "仓库主页",
+        type: "repo",
+        url: "https://github.com/sgzxw/member-system"
+      },
+      {
+        uid: "c2",
+        name: "在线预览",
+        type: "preview",
+        url: "https://sgzxw.github.io/member-system/"
+      },
+      {
+        uid: "c3",
+        name: "幸运抽奖",
+        type: "page",
+        url: "https://sgzxw.github.io/member-system/lucky-draw/"
+      },
+      {
+        uid: "c4",
+        name: "即将过期积分",
+        type: "page",
+        url: "https://sgzxw.github.io/member-system/points-expiry/"
+      }
+    ]
+  },
+  {
+    id: "g-knowledge-notes",
+    type: "repo",
+    name: "knowledge-notes",
+    desc: "知识总结与学习分享（持续更新，后续知识类内容统一发布于此）",
+    lang: "HTML",
+    pushedAt: "2026-12-08 09:54",
+    links: [
+      {
+        uid: "d1",
+        name: "仓库主页",
+        type: "repo",
+        url: "https://github.com/sgzxw/knowledge-notes"
+      },
+      {
+        uid: "d2",
+        name: "在线预览",
+        type: "preview",
+        url: "https://sgzxw.github.io/knowledge-notes/"
+      }
+    ]
+  },
+  {
+    id: "g-other",
+    type: "other",
+    name: "其他",
+    desc: "暂不能归类到具体项目的临时链接，可拖拽移动到任意项目分组下",
+    pushedAt: "",
+    links: []
+  }
+];
+
+const STORE_KEY = "gh_link_manager_v2";
+const TODAY = new Date("2026-12-14");
+let state = load();
+let modalCtx = null;   // {gid, uid}  uid 为空表示新增
+let dragUid = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.groups) && parsed.groups.length) return parsed;
+    }
+  } catch (e) {}
+  return { groups: JSON.parse(JSON.stringify(BASE)) };
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function resetAll() {
+  if (!confirm("确定重置？所有手动添加/移动/改名/删除的链接都会恢复为初始状态。")) return;
+  localStorage.removeItem(STORE_KEY);
+  state = { groups: JSON.parse(JSON.stringify(BASE)) };
+  render(document.getElementById("search").value);
+  toast("已重置为初始数据");
+}
+
+function todayStr() {
+  const n = new Date();
+  const p = x => String(x).padStart(2, "0");
+  return n.getFullYear() + "-" + p(n.getMonth() + 1) + "-" + p(n.getDate());
+}
+function relTime(s) {
+  if (!s) return "";
+  const [dPart] = s.split(" ");
+  const [y, m, d] = dPart.split("-").map(Number);
+  const n = new Date();
+  const days = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(y, m - 1, d)) / 86400000);
+  if (days <= 0) return "今天更新";
+  if (days === 1) return "昨天更新";
+  if (days < 30) return days + " 天前更新";
+  return Math.floor(days / 30) + " 个月前更新";
+}
+function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+function labelOf(t) { return { repo: "仓库", preview: "预览", page: "页面", custom: "自定义" }[t] || "链接"; }
+
+// ============ 渲染 ============
+function render(kw) {
+  kw = (kw || "").trim().toLowerCase();
+  const box = document.getElementById("groups");
+  let gCount = 0, lCount = 0;
+  let html = "";
+
+  state.groups.forEach(g => {
+    const groupHit = !kw || (g.name + g.desc).toLowerCase().includes(kw);
+    const links = g.links.filter(l => groupHit || (l.name + " " + l.url).toLowerCase().includes(kw));
+    if (kw && !groupHit && links.length === 0) return;
+    gCount++; lCount += links.length;
+    const isToday = g.pushedAt && g.pushedAt.startsWith(todayStr());
+
+    html += `
+    <div class="group" id="${g.id}" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event,'${g.id}')">
+      <div class="group-head">
+        <div class="group-title">
+          <span class="name">${g.type === "repo"
+            ? `<a href="https://github.com/sgzxw/${g.name}" target="_blank">${esc(g.name)}</a>`
+            : esc(g.name)}</span>
+          ${g.type === "repo" ? `<span class="tag lang">${g.lang}</span><span class="tag">public</span>` : `<span class="tag free">自由分组</span>`}
+          ${isToday ? '<span class="tag fresh">今日有更新</span>' : ""}
+        </div>
+        <button class="add-btn" onclick="openModal('${g.id}')">＋ 添加链接</button>
+      </div>
+      ${g.desc ? `<div class="group-desc">${esc(g.desc)}</div>` : ""}
+      ${g.pushedAt ? `<div class="group-meta">🕒 ${g.pushedAt}<span class="dot"></span>${relTime(g.pushedAt)}</div>` : ""}
+      ${links.length === 0
+        ? `<div class="empty-group">暂无链接 — 点击右上角"＋ 添加链接"，或把其他链接拖到这里</div>`
+        : links.map(l => `
+      <div class="link-row" draggable="true"
+           ondragstart="dragStart(event,'${l.uid}')" ondragend="dragEnd(event)">
+        <span class="grip" title="拖拽移动到其他分组">⠿</span>
+        <span class="link-label ${l.type}">${labelOf(l.type)}</span>
+        <span class="link-name" title="${esc(l.name)}">${esc(l.name)}</span>
+        <a class="link-url" href="${encodeURI(l.url)}" target="_blank">${esc(l.url)}</a>
+        <div class="row-actions">
+          <button class="mini-btn" title="改名 / 改链接" onclick="openModal('${g.id}','${l.uid}')">✎</button>
+          <button class="mini-btn del" title="删除" onclick="delLink('${g.id}','${l.uid}')">✕</button>
+          <button class="copy-btn" onclick="copyText('${l.url.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}', this)">复制</button>
+        </div>
+      </div>`).join("")}
+    </div>`;
+  });
+
+  box.innerHTML = html;
+  document.getElementById("empty").style.display = gCount ? "none" : "block";
+  const total = state.groups.reduce((s, g) => s + g.links.length, 0);
+  document.getElementById("stats").textContent =
+    `${state.groups.filter(g => g.type === "repo").length} 个项目 · ${total} 条链接` +
+    (kw ? ` · 匹配 ${gCount} 个分组 / ${lCount} 条链接` : "") + " · 每条链接可拖拽到任意分组";
+}
+
+// ============ 拖拽 ============
+function dragStart(e, uid) {
+  dragUid = uid;
+  e.currentTarget.classList.add("dragging");
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", uid);
+}
+function dragEnd(e) { e.currentTarget.classList.remove("dragging"); }
+function dragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; e.currentTarget.classList.add("drag-over"); }
+function dragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove("drag-over"); }
+function drop(e, gid) {
+  e.preventDefault();
+  e.currentTarget.classList.remove("drag-over");
+  const uid = dragUid || e.dataTransfer.getData("text/plain");
+  if (!uid) return;
+  let link = null;
+  state.groups.forEach(g => {
+    const i = g.links.findIndex(l => l.uid === uid);
+    if (i > -1) link = g.links.splice(i, 1)[0];
+  });
+  if (!link) return;
+  if (link.type === "repo" || link.type === "preview") link.type = "custom"; // 基础链接被移出后视为自定义
+  const dst = state.groups.find(g => g.id === gid);
+  dst.links.push(link);
+  save(); dragUid = null;
+  render(document.getElementById("search").value);
+  toast(`已移动「${link.name}」到「${dst.name}」`);
+}
+
+// ============ 添加 / 编辑 / 删除 ============
+function openModal(gid, uid) {
+  modalCtx = { gid, uid: uid || null };
+  const g = state.groups.find(x => x.id === gid);
+  if (uid) {
+    let link = null;
+    state.groups.forEach(x => { const f = x.links.find(l => l.uid === uid); if (f) link = f; });
+    document.getElementById("modal-title").textContent = "编辑链接";
+    document.getElementById("f-name").value = link.name;
+    document.getElementById("f-url").value = link.url;
+  } else {
+    document.getElementById("modal-title").textContent = `添加链接到「${g.name}」`;
+    document.getElementById("f-name").value = "";
+    document.getElementById("f-url").value = "";
+  }
+  document.getElementById("mask").classList.add("show");
+  setTimeout(() => document.getElementById("f-name").focus(), 50);
+}
+function closeModal() { document.getElementById("mask").classList.remove("show"); modalCtx = null; }
+function submitModal() {
+  const name = document.getElementById("f-name").value.trim();
+  let url = document.getElementById("f-url").value.trim();
+  if (!name || !url) { toast("名称和链接都不能为空"); return; }
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  if (modalCtx.uid) {
+    state.groups.forEach(g => {
+      const l = g.links.find(x => x.uid === modalCtx.uid);
+      if (l) { l.name = name; l.url = url; }
+    });
+    toast("已修改");
+  } else {
+    const g = state.groups.find(x => x.id === modalCtx.gid);
+    g.links.push({ uid: "u" + Date.now(), name, url, type: "custom" });
+    toast(`已添加到「${g.name}」`);
+  }
+  save(); closeModal();
+  render(document.getElementById("search").value);
+}
+function delLink(gid, uid) {
+  const g = state.groups.find(x => x.id === gid);
+  const i = g.links.findIndex(l => l.uid === uid);
+  if (i < 0) return;
+  if (!confirm(`删除链接「${g.links[i].name}」？`)) return;
+  g.links.splice(i, 1);
+  save();
+  render(document.getElementById("search").value);
+  toast("已删除");
+}
+
+// ============ 同步 GitHub（浏览器直接调 GitHub 公开 API，无需登录）============
+const FRIENDLY = {
+  "lucky-draw": "幸运抽奖",
+  "points-expiry": "即将过期积分",
+  "cansp": "残损品管理",
+  "offline-commission-prd": "线下佣金PRD"
+};
+const USER = "sgzxw";
+let syncSeq = 0;
+function newUid() { return "s" + Date.now().toString(36) + (syncSeq++).toString(36); }
+function beijing(iso) {
+  const b = new Date(new Date(iso).getTime() + 8 * 3600 * 1000);
+  const p = x => String(x).padStart(2, "0");
+  return b.getUTCFullYear() + "-" + p(b.getUTCMonth() + 1) + "-" + p(b.getUTCDate()) + " " + p(b.getUTCHours()) + ":" + p(b.getUTCMinutes());
+}
+function pagesBase(r) { return `https://${USER}.github.io/${r.name}/`; }
+function ensureLink(g, type, name, url) {
+  if (!g.links.some(l => l.url === url || encodeURI(l.url) === encodeURI(url))) {
+    g.links.push({ uid: newUid(), name, url, type });
+    return true;
+  }
+  return false;
+}
+async function fetchJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("GitHub API " + r.status + (r.status === 403 ? "（接口限流，请稍后再试）" : ""));
+  return r.json();
+}
+async function syncGitHub() {
+  const btn = document.getElementById("sync-btn");
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = "⏳ 同步中…";
+  let added = 0, updated = 0;
+  try {
+    const repos = await fetchJson(`https://api.github.com/users/${USER}/repos?per_page=100&sort=pushed`);
+    for (const r of repos) {
+      if (r.fork || r.name === "links") continue;
+      let g = state.groups.find(x => x.type === "repo" && x.name === r.name);
+      if (!g) {
+        g = {
+          id: "g-" + r.name, type: "repo", name: r.name,
+          desc: r.description || "", lang: r.language || "HTML",
+          pushedAt: beijing(r.pushed_at),
+          links: [
+            { uid: newUid(), name: "仓库主页", type: "repo", url: r.html_url },
+            { uid: newUid(), name: "在线预览", type: "preview", url: pagesBase(r) }
+          ]
+        };
+        const oi = state.groups.findIndex(x => x.id === "g-other");
+        state.groups.splice(oi < 0 ? state.groups.length : oi, 0, g);
+        added += 2;
+      } else {
+        const t = beijing(r.pushed_at);
+        if (g.pushedAt !== t) { g.pushedAt = t; updated++; }
+        if (r.description && g.desc !== r.description) g.desc = r.description;
+        if (ensureLink(g, "repo", "仓库主页", r.html_url)) added++;
+        if (r.has_pages && ensureLink(g, "preview", "在线预览", pagesBase(r))) added++;
+      }
+      // 枚举 Pages 子页面（根目录 html 文件 + 带 index.html 的子目录）
+      if (r.has_pages) {
+        try {
+          const items = await fetchJson(`https://api.github.com/repos/${USER}/${r.name}/contents/`);
+          for (const it of items) {
+            let url = null, rawName = null;
+            if (it.type === "file" && /\.html?$/i.test(it.name) && it.name.toLowerCase() !== "index.html") {
+              url = pagesBase(r) + it.name;
+              rawName = it.name.replace(/\.html?$/i, "");
+            } else if (it.type === "dir") {
+              try {
+                const dir = await fetchJson(`https://api.github.com/repos/${USER}/${r.name}/contents/${it.name}`);
+                if (Array.isArray(dir) && dir.some(f => f.name.toLowerCase() === "index.html")) {
+                  url = pagesBase(r) + it.name + "/";
+                  rawName = it.name;
+                }
+              } catch (e) {}
+            }
+            if (!url) continue;
+            const name = FRIENDLY[rawName] || rawName;
+            if (ensureLink(g, "page", name, url)) added++;
+          }
+        } catch (e) {}
+      }
+    }
+    save();
+    render(document.getElementById("search").value);
+    toast(added || updated ? `同步完成：新增 ${added} 条链接，更新 ${updated} 个项目时间` : "同步完成：没有发现新变化");
+  } catch (e) {
+    toast("同步失败：" + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "🔄 同步 GitHub";
+  }
+}
+
+// ============ 复制 ============
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+function copyText(text, btn) {
+  const done = () => {
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = "已复制 ✓";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = old; btn.classList.remove("copied"); }, 1400);
+    }
+    toast("已复制到剪贴板");
+  };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallback(text, done));
+  } else fallback(text, done);
+}
+function fallback(text, done) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { toast("复制失败，请手动复制"); }
+  document.body.removeChild(ta);
+}
+
+document.getElementById("search").addEventListener("input", e => render(e.target.value));
+document.getElementById("mask").addEventListener("click", e => { if (e.target.id === "mask") closeModal(); });
+render("");
+</script>
+</body>
+</html>
